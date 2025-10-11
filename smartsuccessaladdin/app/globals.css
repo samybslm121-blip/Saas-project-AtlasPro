@@ -1,0 +1,196 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Professional blue/gradient color scheme for NASDAQ-level fintech feel */
+:root {
+  --background: oklch(0.99 0.005 240);
+  --foreground: oklch(0.15 0.02 240);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0.02 240);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.02 240);
+  /* Dark blue #1e3a8a as primary */
+  --primary: oklch(0.42 0.15 265);
+  --primary-foreground: oklch(0.99 0.005 240);
+  --secondary: oklch(0.94 0.01 240);
+  --secondary-foreground: oklch(0.15 0.02 240);
+  --muted: oklch(0.96 0.005 240);
+  --muted-foreground: oklch(0.48 0.02 240);
+  /* Light blue #3b82f6 as accent */
+  --accent: oklch(0.62 0.22 250);
+  --accent-foreground: oklch(0.99 0.005 240);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(0.99 0.005 240);
+  --border: oklch(0.9 0.01 240);
+  --input: oklch(0.9 0.01 240);
+  --ring: oklch(0.42 0.15 265);
+  /* Blue-themed chart colors */
+  --chart-1: oklch(0.42 0.15 265);
+  --chart-2: oklch(0.62 0.22 250);
+  --chart-3: oklch(0.35 0.12 270);
+  --chart-4: oklch(0.7 0.2 245);
+  --chart-5: oklch(0.5 0.18 260);
+  --radius: 0.75rem;
+  /* Professional blue gradient sidebar instead of black */
+  --sidebar: oklch(0.96 0.01 240);
+  --sidebar-foreground: oklch(0.15 0.02 240);
+  --sidebar-primary: oklch(0.42 0.15 265);
+  --sidebar-primary-foreground: oklch(0.99 0.005 240);
+  --sidebar-accent: oklch(0.92 0.01 240);
+  --sidebar-accent-foreground: oklch(0.15 0.02 240);
+  --sidebar-border: oklch(0.88 0.01 240);
+  --sidebar-ring: oklch(0.42 0.15 265);
+  /* Gradient colors for modern SaaS feel */
+  --gradient-from: oklch(0.42 0.15 265);
+  --gradient-to: oklch(0.62 0.22 250);
+  --gradient-bg-start: oklch(0.98 0.01 240);
+  --gradient-bg-end: oklch(0.96 0.02 250);
+}
+
+.dark {
+  /* Professional dark mode with blue gradients instead of pure black */
+  --background: oklch(0.15 0.02 240);
+  --foreground: oklch(0.94 0.01 240);
+  --card: oklch(0.18 0.03 240);
+  --card-foreground: oklch(0.94 0.01 240);
+  --popover: oklch(0.18 0.03 240);
+  --popover-foreground: oklch(0.94 0.01 240);
+  --primary: oklch(0.62 0.22 250);
+  --primary-foreground: oklch(0.99 0.005 240);
+  --secondary: oklch(0.22 0.04 240);
+  --secondary-foreground: oklch(0.94 0.01 240);
+  --muted: oklch(0.2 0.03 240);
+  --muted-foreground: oklch(0.58 0.02 240);
+  --accent: oklch(0.62 0.22 250);
+  --accent-foreground: oklch(0.99 0.005 240);
+  --destructive: oklch(0.5 0.2 25);
+  --destructive-foreground: oklch(0.94 0.01 240);
+  --border: oklch(0.24 0.04 240);
+  --input: oklch(0.24 0.04 240);
+  --ring: oklch(0.62 0.22 250);
+  --chart-1: oklch(0.62 0.22 250);
+  --chart-2: oklch(0.7 0.24 245);
+  --chart-3: oklch(0.5 0.2 260);
+  --chart-4: oklch(0.8 0.22 240);
+  --chart-5: oklch(0.65 0.18 255);
+  /* Dark mode sidebar with blue gradient instead of black */
+  --sidebar: oklch(0.16 0.03 240);
+  --sidebar-foreground: oklch(0.94 0.01 240);
+  --sidebar-primary: oklch(0.62 0.22 250);
+  --sidebar-primary-foreground: oklch(0.99 0.005 240);
+  --sidebar-accent: oklch(0.2 0.04 240);
+  --sidebar-accent-foreground: oklch(0.94 0.01 240);
+  --sidebar-border: oklch(0.22 0.04 240);
+  --sidebar-ring: oklch(0.62 0.22 250);
+  --gradient-from: oklch(0.62 0.22 250);
+  --gradient-to: oklch(0.42 0.15 265);
+  --gradient-bg-start: oklch(0.14 0.03 240);
+  --gradient-bg-end: oklch(0.16 0.04 250);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-gradient-from: var(--gradient-from);
+  --color-gradient-to: var(--gradient-to);
+  --color-gradient-bg-start: var(--gradient-bg-start);
+  --color-gradient-bg-end: var(--gradient-bg-end);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Enhanced gradient utilities for professional NASDAQ-level fintech feel */
+@layer utilities {
+  .bg-gradient-primary {
+    background: linear-gradient(135deg, var(--gradient-from) 0%, var(--gradient-to) 100%);
+  }
+  .bg-gradient-card {
+    background: linear-gradient(135deg, var(--gradient-bg-start) 0%, var(--gradient-bg-end) 100%);
+  }
+  .bg-gradient-sidebar {
+    background: linear-gradient(180deg, var(--sidebar) 0%, var(--sidebar-accent) 100%);
+  }
+  .shadow-glow {
+    box-shadow: 0 0 20px -5px var(--primary);
+  }
+  .shadow-depth {
+    box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.1), 0 2px 8px -2px rgba(0, 0, 0, 0.05);
+  }
+  .shadow-depth-lg {
+    box-shadow: 0 20px 60px -15px rgba(0, 0, 0, 0.15), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
+  }
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-in-out;
+  }
+  .animate-slide-up {
+    animation: slideUp 0.6s ease-out;
+  }
+  .transition-smooth {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
