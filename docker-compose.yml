@@ -1,4 +1,5 @@
 version: "3.9"
+
 services:
   db:
     image: postgres:16-alpine
@@ -16,6 +17,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    profiles: ["backend", "full"]
+
   backend:
     build: ./backend
     container_name: fastapi_backend
@@ -32,5 +35,20 @@ services:
     ports:
       - "8000:8000"
     restart: unless-stopped
+    profiles: ["backend", "full"]
+
+  frontend:
+    build: ./smartsuccessaladdin
+    container_name: nextjs_frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      - NODE_ENV=development
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    profiles: ["full"]
+
 volumes:
   db_data:
