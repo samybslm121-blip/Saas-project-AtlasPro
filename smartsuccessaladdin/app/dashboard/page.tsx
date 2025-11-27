@@ -2,9 +2,7 @@
 
 import { AlertDialogTrigger } from "@/components/ui/alert-dialog"
 
-import React from "react"
-
-import { useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -51,6 +49,17 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { LineChart, Line } from "recharts"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useAuth } from "@/hooks/use-auth"
+import { usePortfolios } from "@/hooks/use-portfolios"
+import {
+  usePortfolioHistory,
+  usePortfolioRisk,
+  usePortfolioTransactions,
+  useMacroKpis,
+  useAlerts,
+  useCorrelations,
+} from "@/hooks/use-analytics"
 
 type Position = {
   id: string
@@ -61,176 +70,27 @@ type Position = {
   value: number
 }
 
-type Transaction = {
-  id: string
-  date: string
-  type: "Achat" | "Vente"
-  asset: string
-  quantity: number
-  price: number
-  total: number
-  fees: number
-}
-
-const INITIAL_POSITIONS: Position[] = [
-  { id: "1", name: "BTC", type: "crypto", quantity: 0.12, price: 56000, value: 6720 },
-  { id: "2", name: "ETH", type: "crypto", quantity: 2.5, price: 3000, value: 7500 },
-  { id: "3", name: "AAPL", type: "action", quantity: 3, price: 175, value: 525 },
-  { id: "4", name: "USDT", type: "stablecoin", quantity: 1000, price: 1, value: 1000 },
-]
-
-const PERFORMANCE_DATA = [
-  { date: "25/09", value: 10000 },
-  { date: "26/09", value: 10250 },
-  { date: "27/09", value: 10100 },
-  { date: "28/09", value: 10400 },
-  { date: "29/09", value: 10700 },
-  { date: "30/09", value: 11000 },
-  { date: "01/10", value: 10850 },
-  { date: "02/10", value: 11200 },
-  { date: "03/10", value: 11500 },
-  { date: "04/10", value: 15745 },
-]
-
-const EXTENDED_MACRO_KPIS = [
-  { name: "VIX", value: "15.2", change: "+2.3%", trend: "up" as const, description: "Indice de volatilité S&P 500" },
-  {
-    name: "BTC Dominance",
-    value: "52.4%",
-    change: "-1.2%",
-    trend: "down" as const,
-    description: "Part de marché du Bitcoin",
-  },
-  {
-    name: "Taux 10 ans US",
-    value: "4.25%",
-    change: "+0.15%",
-    trend: "up" as const,
-    description: "Rendement obligations 10Y",
-  },
-  {
-    name: "Taux 2 ans US",
-    value: "4.65%",
-    change: "+0.08%",
-    trend: "up" as const,
-    description: "Rendement obligations 2Y",
-  },
-  {
-    name: "Taux 30 ans US",
-    value: "4.45%",
-    change: "+0.12%",
-    trend: "up" as const,
-    description: "Rendement obligations 30Y",
-  },
-  { name: "DXY (Dollar)", value: "103.5", change: "-0.5%", trend: "down" as const, description: "Indice du dollar US" },
-  { name: "S&P 500", value: "4,567", change: "+1.2%", trend: "up" as const, description: "Indice actions US" },
-  { name: "NASDAQ", value: "14,234", change: "+1.8%", trend: "up" as const, description: "Indice tech US" },
-  { name: "CAC 40", value: "7,456", change: "+0.8%", trend: "up" as const, description: "Indice actions France" },
-  { name: "CPI US", value: "3.2%", change: "-0.1%", trend: "down" as const, description: "Inflation annuelle US" },
-  { name: "CPI EU", value: "2.8%", change: "-0.2%", trend: "down" as const, description: "Inflation annuelle EU" },
-  { name: "Dette/PIB US", value: "123%", change: "+0.5%", trend: "up" as const, description: "Ratio dette publique" },
-  { name: "M2 Global", value: "$21.2T", change: "+2.1%", trend: "up" as const, description: "Liquidité mondiale" },
-  {
-    name: "Vol. Crypto",
-    value: "68",
-    change: "+5.2%",
-    trend: "up" as const,
-    description: "Volatilité implicite crypto",
-  },
-  {
-    name: "Vol. Actions",
-    value: "15.2",
-    change: "+2.3%",
-    trend: "up" as const,
-    description: "Volatilité implicite actions",
-  },
-  { name: "ETH/BTC", value: "0.053", change: "+1.5%", trend: "up" as const, description: "Ratio Ethereum/Bitcoin" },
-]
-
-const MACRO_KPIS = [
-  { name: "VIX", value: "15.2", change: "+2.3%", trend: "up" as const },
-  { name: "BTC Dominance", value: "52.4%", change: "-1.2%", trend: "down" as const },
-  { name: "Taux 10 ans US", value: "4.25%", change: "+0.15%", trend: "up" as const },
-  { name: "DXY (Dollar)", value: "103.5", change: "-0.5%", trend: "down" as const },
-]
-
-const RISK_EVOLUTION_DATA = [
-  { date: "25/09", volatility: 12.5, drawdown: 2.1, var: -450 },
-  { date: "26/09", volatility: 13.2, drawdown: 3.5, var: -520 },
-  { date: "27/09", volatility: 11.8, drawdown: 2.8, var: -480 },
-  { date: "28/09", volatility: 14.1, drawdown: 4.2, var: -580 },
-  { date: "29/09", volatility: 15.3, drawdown: 5.1, var: -620 },
-  { date: "30/09", volatility: 13.9, drawdown: 3.9, var: -550 },
-  { date: "01/10", volatility: 12.7, drawdown: 2.5, var: -490 },
-  { date: "02/10", volatility: 14.5, drawdown: 4.8, var: -600 },
-  { date: "03/10", volatility: 13.1, drawdown: 3.2, var: -530 },
-  { date: "04/10", volatility: 11.9, drawdown: 1.8, var: -470 },
-]
-
-const DRAWDOWN_PERIODS = [
-  { period: "10 jours", value: 1.8, color: "text-green-500" },
-  { period: "30 jours", value: 5.2, color: "text-yellow-500" },
-  { period: "90 jours", value: 12.4, color: "text-destructive" },
-]
-
-const SAMPLE_TRANSACTIONS: Transaction[] = [
-  {
-    id: "1",
-    date: "04/10/2024",
-    type: "Achat" as const,
-    asset: "BTC",
-    quantity: 0.12,
-    price: 56000,
-    total: 6720,
-    fees: 13.44,
-  },
-  {
-    id: "2",
-    date: "03/10/2024",
-    type: "Achat" as const,
-    asset: "ETH",
-    quantity: 2.5,
-    price: 3000,
-    total: 7500,
-    fees: 15.0,
-  },
-  {
-    id: "3",
-    date: "02/10/2024",
-    type: "Vente" as const,
-    asset: "SOL",
-    quantity: 10,
-    price: 150,
-    total: 1500,
-    fees: 3.0,
-  },
-  {
-    id: "4",
-    date: "01/10/2024",
-    type: "Achat" as const,
-    asset: "AAPL",
-    quantity: 3,
-    price: 175,
-    total: 525,
-    fees: 1.05,
-  },
-  {
-    id: "5",
-    date: "30/09/2024",
-    type: "Achat" as const,
-    asset: "USDT",
-    quantity: 1000,
-    price: 1,
-    total: 1000,
-    fees: 0,
-  },
-]
-
 export default function DashboardPage() {
   const router = useRouter()
+  const { user, token, logout, isReady, isLoadingUser } = useAuth()
+  const {
+    portfolios,
+    ensureDefaultPortfolio,
+    addHolding,
+    updateHolding,
+    deleteHolding,
+    isLoading: portfoliosLoading,
+  } = usePortfolios()
+  const activePortfolio = portfolios[0]
+  const { history } = usePortfolioHistory(activePortfolio?.id)
+  const { risk } = usePortfolioRisk(activePortfolio?.id)
+  const { transactions } = usePortfolioTransactions(activePortfolio?.id)
+  const { macro } = useMacroKpis()
+  const { alerts } = useAlerts(activePortfolio?.id)
+
   const [activeTab, setActiveTab] = useState("dashboard")
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [positions, setPositions] = useState<Position[]>(INITIAL_POSITIONS)
+  const [positions, setPositions] = useState<Position[]>([])
   const [editingPosition, setEditingPosition] = useState<Position | null>(null)
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
@@ -242,13 +102,55 @@ export default function DashboardPage() {
   const [correlationAsset2, setCorrelationAsset2] = useState("ETH")
   const [timeUnit, setTimeUnit] = React.useState<"daily" | "weekly" | "monthly" | "yearly">("daily")
 
-  const [selectedInsightAsset, setSelectedInsightAsset] = useState<string>(positions[0]?.name || "BTC")
+  const [selectedInsightAsset, setSelectedInsightAsset] = useState<string>("BTC")
   const [insightTimeHorizon, setInsightTimeHorizon] = useState<"short" | "medium" | "long">("medium")
 
   const [showLogoutDialog, setShowLogoutDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
+  const { correlations } = useCorrelations(positions.map((p) => p.name))
+
   const totalValue = positions.reduce((sum, pos) => sum + pos.value, 0)
+  const baseTotal = totalValue || 1
+  const historyPoints = history?.points || []
+  const latestValue = historyPoints.at(-1)?.value ?? totalValue
+  const firstValue = historyPoints[0]?.value ?? totalValue
+  const performancePct = firstValue ? ((latestValue - firstValue) / firstValue) * 100 : 0
+  const pnlValue = latestValue - firstValue
+  const pnlPct = firstValue ? (pnlValue / firstValue) * 100 : 0
+  const accountCreatedAt =
+    user?.created_at ? new Date(user.created_at).toLocaleDateString("fr-FR", { year: "numeric", month: "short", day: "2-digit" }) : ""
+
+  useEffect(() => {
+    if (isReady && !isLoadingUser && !token) {
+      router.replace("/login")
+    }
+  }, [isReady, isLoadingUser, token, router])
+
+  useEffect(() => {
+    if (!portfoliosLoading && token && !activePortfolio) {
+      void ensureDefaultPortfolio()
+    }
+  }, [portfoliosLoading, token, activePortfolio, ensureDefaultPortfolio])
+
+  useEffect(() => {
+    if (activePortfolio) {
+      const mapped = activePortfolio.holdings.map((h) => ({
+        id: h.id.toString(),
+        name: h.symbol.toUpperCase(),
+        type: "crypto" as Position["type"], // basic type inference; could be improved by symbol mapping
+        quantity: Number(h.quantity),
+        price: Number(h.average_price),
+        value: Number(h.quantity) * Number(h.average_price),
+      }))
+      setPositions(mapped)
+      if (mapped.length) {
+        setSelectedInsightAsset(mapped[0].name)
+      }
+    } else {
+      setPositions([])
+    }
+  }, [activePortfolio])
 
   const allocationByType = [
     { name: "Crypto", value: positions.filter((p) => p.type === "crypto").reduce((sum, p) => sum + p.value, 0) },
@@ -274,81 +176,41 @@ export default function DashboardPage() {
 
   const COLORS = ["#3b82f6", "#2563eb", "#1e40af"]
 
-  const handleAddPosition = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddPosition = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
-    const newPosition: Position = {
-      id: Date.now().toString(),
-      name: (formData.get("name") as string).toUpperCase(),
-      type: formData.get("type") as
-        | "crypto"
-        | "action"
-        | "stablecoin"
-        | "immobilier"
-        | "montre"
-        | "collection"
-        | "autre",
-      quantity: Number.parseFloat(formData.get("quantity") as string),
-      price: Number.parseFloat(formData.get("price") as string),
-      value: Number.parseFloat(formData.get("quantity") as string) * Number.parseFloat(formData.get("price") as string),
+    if (!activePortfolio) {
+      return
     }
-    setPositions([...positions, newPosition])
+    await addHolding(activePortfolio.id, {
+      symbol: (formData.get("name") as string).toUpperCase(),
+      quantity: Number.parseFloat(formData.get("quantity") as string),
+      average_price: Number.parseFloat(formData.get("price") as string),
+    })
     setIsAddDialogOpen(false)
   }
 
-  const handleEditPosition = (id: string) => (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEditPosition = (id: string) => async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
-    setPositions(
-      positions.map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              name: (formData.get("name") as string).toUpperCase(),
-              type: formData.get("type") as
-                | "crypto"
-                | "action"
-                | "stablecoin"
-                | "immobilier"
-                | "montre"
-                | "collection"
-                | "autre",
-              quantity: Number.parseFloat(formData.get("quantity") as string),
-              price: Number.parseFloat(formData.get("price") as string),
-              value:
-                Number.parseFloat(formData.get("quantity") as string) *
-                Number.parseFloat(formData.get("price") as string),
-            }
-          : p,
-      ),
-    )
+    if (!activePortfolio) return
+    await updateHolding(activePortfolio.id, Number(id), {
+      symbol: (formData.get("name") as string).toUpperCase(),
+      quantity: Number.parseFloat(formData.get("quantity") as string),
+      average_price: Number.parseFloat(formData.get("price") as string),
+    })
     setIsEditDialogOpen(false)
     setEditingPosition(null)
   }
 
-  const handleDeletePosition = (id: string) => {
-    setPositions(positions.filter((p) => p.id !== id))
+  const handleDeletePosition = async (id: string) => {
+    if (!activePortfolio) return
+    await deleteHolding(activePortfolio.id, Number(id))
   }
 
-  const calculateVolatility = () => {
-    const returns = PERFORMANCE_DATA.slice(1).map(
-      (d, i) => (d.value - PERFORMANCE_DATA[i].value) / PERFORMANCE_DATA[i].value,
-    )
-    const avgReturn = returns.reduce((sum, r) => sum + r, 0) / returns.length
-    const variance = returns.reduce((sum, r) => sum + Math.pow(r - avgReturn, 2), 0) / returns.length
-    return (Math.sqrt(variance) * 100).toFixed(2)
-  }
+  const calculateVolatility = () => (risk?.volatility_annualized ?? 0).toFixed(2)
 
-  const calculateMaxDrawdown = () => {
-    let maxDrawdown = 0
-    let peak = PERFORMANCE_DATA[0].value
-    PERFORMANCE_DATA.forEach((d) => {
-      if (d.value > peak) peak = d.value
-      const drawdown = ((peak - d.value) / peak) * 100
-      if (drawdown > maxDrawdown) maxDrawdown = drawdown
-    })
-    return maxDrawdown.toFixed(2)
-  }
+  const calculateMaxDrawdown = () => (risk?.max_drawdown ?? 0).toFixed(2)
 
   const calculateDiversification = () => {
     const typeCount = new Set(positions.map((p) => p.type)).size
@@ -356,113 +218,47 @@ export default function DashboardPage() {
     return ((typeCount / 3) * 0.5 + (Math.min(positionCount, 10) / 10) * 0.5) * 100
   }
 
-  const calculateVaR = () => {
-    // Simple VaR calculation (95% confidence)
-    const returns = PERFORMANCE_DATA.slice(1).map(
-      (d, i) => (d.value - PERFORMANCE_DATA[i].value) / PERFORMANCE_DATA[i].value,
-    )
-    returns.sort((a, b) => a - b)
-    const varIndex = Math.floor(returns.length * 0.05)
-    return (returns[varIndex] * totalValue).toFixed(2)
-  }
+  const calculateVaR = () => (risk?.parametric_var ?? 0).toFixed(2)
 
-  const calculateAssetVolatility = (assetName: string, timeUnit: string) => {
-    const data = generateAssetHistoricalData(assetName, timeUnit)
-    const returns = data.slice(1).map((d, i) => (d.price - data[i].price) / data[i].price)
-    const avgReturn = returns.reduce((sum, r) => sum + r, 0) / returns.length
-    const variance = returns.reduce((sum, r) => sum + Math.pow(r - avgReturn, 2), 0) / returns.length
-    const volatility = Math.sqrt(variance) * 100
+  const calculateAssetVolatility = () => risk?.volatility_annualized ?? 0
 
-    // Annualize based on time unit
-    const annualizationFactor =
-      timeUnit === "daily"
-        ? Math.sqrt(252)
-        : timeUnit === "weekly"
-          ? Math.sqrt(52)
-          : timeUnit === "monthly"
-            ? Math.sqrt(12)
-            : 1
-    return volatility * annualizationFactor
-  }
-
-  const calculateAnnualizedVolatility = () => {
-    const dailyVol = Number.parseFloat(calculateVolatility())
-    return (dailyVol * Math.sqrt(252)).toFixed(2) // Annualized (252 trading days)
-  }
+  const calculateAnnualizedVolatility = () => (risk?.volatility_annualized ?? 0).toFixed(2)
 
   const calculateDrawdownForPeriod = (days: number) => {
-    const periodData = PERFORMANCE_DATA.slice(-days)
+    if (!historyPoints.length) return "0.00"
+    const cutoff = new Date()
+    cutoff.setDate(cutoff.getDate() - days)
+    const filtered = historyPoints.filter((p) => new Date(p.date) >= cutoff)
+    if (!filtered.length) return "0.00"
     let maxDrawdown = 0
-    let peak = periodData[0].value
-    periodData.forEach((d) => {
-      if (d.value > peak) peak = d.value
-      const drawdown = ((peak - d.value) / peak) * 100
-      if (drawdown > maxDrawdown) maxDrawdown = drawdown
+    let peak = filtered[0].value
+    filtered.forEach((p) => {
+      if (p.value > peak) peak = p.value
+      const dd = ((p.value - peak) / peak) * 100
+      if (dd < maxDrawdown) maxDrawdown = dd
     })
     return maxDrawdown.toFixed(2)
   }
 
-  const calculateParametricVaR = () => {
-    const volatility = Number.parseFloat(calculateVolatility()) / 100
-    const zScore = 1.645 // 95% confidence
-    const var95 = totalValue * volatility * zScore
-    return var95.toFixed(2)
-  }
+  const dynamicDrawdowns = [
+    { period: "10 jours", value: Number(calculateDrawdownForPeriod(10)), color: "text-green-500" },
+    { period: "30 jours", value: Number(calculateDrawdownForPeriod(30)), color: "text-yellow-500" },
+    { period: "90 jours", value: Number(calculateDrawdownForPeriod(90)), color: "text-destructive" },
+  ]
 
-  const calculateHistoricalVaR = () => {
-    const returns = PERFORMANCE_DATA.slice(1).map(
-      (d, i) => (d.value - PERFORMANCE_DATA[i].value) / PERFORMANCE_DATA[i].value,
-    )
-    returns.sort((a, b) => a - b)
-    const varIndex = Math.floor(returns.length * 0.05)
-    return Math.abs(returns[varIndex] * totalValue).toFixed(2)
-  }
+  const calculateParametricVaR = () => (risk?.parametric_var ?? 0).toFixed(2)
 
-  const calculateAssetBeta = (assetName: string, benchmark: string) => {
-    // Simulated beta calculation
-    const betas: Record<string, Record<string, number>> = {
-      BTC: { "S&P500": 0.45, "BTC Dominance": 1.0 },
-      ETH: { "S&P500": 0.52, "BTC Dominance": 1.35 },
-      AAPL: { "S&P500": 1.18, "BTC Dominance": 0.12 },
-      USDT: { "S&P500": 0.02, "BTC Dominance": 0.01 },
-    }
-    return betas[assetName]?.[benchmark] || 0.5
-  }
+  const calculateHistoricalVaR = () => (risk?.historical_var ?? 0).toFixed(2)
 
-  const calculateSharpeRatio = () => {
-    const returns = PERFORMANCE_DATA.slice(1).map(
-      (d, i) => (d.value - PERFORMANCE_DATA[i].value) / PERFORMANCE_DATA[i].value,
-    )
-    const avgReturn = returns.reduce((sum, r) => sum + r, 0) / returns.length
-    const stdDev = Math.sqrt(returns.reduce((sum, r) => sum + Math.pow(r - avgReturn, 2), 0) / returns.length)
-    const riskFreeRate = 0.04 / 252 // 4% annual risk-free rate, daily
-    const sharpe = (avgReturn - riskFreeRate) / stdDev
-    return (sharpe * Math.sqrt(252)).toFixed(2) // Annualized
-  }
+  const calculateAssetBeta = () => 1
 
-  const calculateSortinoRatio = () => {
-    const returns = PERFORMANCE_DATA.slice(1).map(
-      (d, i) => (d.value - PERFORMANCE_DATA[i].value) / PERFORMANCE_DATA[i].value,
-    )
-    const avgReturn = returns.reduce((sum, r) => sum + r, 0) / returns.length
-    const negativeReturns = returns.filter((r) => r < 0)
-    const downsideDeviation = Math.sqrt(
-      negativeReturns.reduce((sum, r) => sum + Math.pow(r, 2), 0) / negativeReturns.length,
-    )
-    const riskFreeRate = 0.04 / 252
-    const sortino = (avgReturn - riskFreeRate) / downsideDeviation
-    return (sortino * Math.sqrt(252)).toFixed(2) // Annualized
-  }
+  const calculateSharpeRatio = () => (risk?.sharpe_ratio ?? 0).toFixed(2)
+
+  const calculateSortinoRatio = () => (risk?.sortino_ratio ?? 0).toFixed(2)
 
   const calculateDynamicCorrelation = (asset1: string, asset2: string) => {
-    // Simulated correlation matrix
-    const correlations: Record<string, Record<string, number>> = {
-      BTC: { BTC: 1.0, ETH: 0.85, AAPL: 0.32, USDT: 0.05 },
-      ETH: { BTC: 0.85, ETH: 1.0, AAPL: 0.28, USDT: 0.03 },
-      AAPL: { BTC: 0.32, ETH: 0.28, AAPL: 1.0, USDT: 0.02 },
-      USDT: { BTC: 0.05, ETH: 0.03, AAPL: 0.02, USDT: 1.0 },
-    }
-    return correlations[asset1]?.[asset2] || 0.5
+    const pair = correlations.find((c) => c.pair === `${asset1}-${asset2}` || c.pair === `${asset2}-${asset1}`)
+    return pair?.correlation ?? 0
   }
 
   const generateAssetHistoricalData = (assetName: string, timeUnit: string) => {
@@ -590,10 +386,10 @@ export default function DashboardPage() {
   }
 
   const generateEnhancedAIInsights = () => {
-    const cryptoAllocation = ((allocationByType.find((a) => a.name === "Crypto")?.value || 0) / totalValue) * 100
-    const stockAllocation = ((allocationByType.find((a) => a.name === "Actions")?.value || 0) / totalValue) * 100
+    const cryptoAllocation = ((allocationByType.find((a) => a.name === "Crypto")?.value || 0) / baseTotal) * 100
+    const stockAllocation = ((allocationByType.find((a) => a.name === "Actions")?.value || 0) / baseTotal) * 100
     const stablecoinAllocation =
-      ((allocationByType.find((a) => a.name === "Stablecoins")?.value || 0) / totalValue) * 100
+      ((allocationByType.find((a) => a.name === "Stablecoins")?.value || 0) / baseTotal) * 100
     const volatility = Number.parseFloat(calculateVolatility())
     const sharpe = Number.parseFloat(calculateSharpeRatio())
 
@@ -670,13 +466,13 @@ export default function DashboardPage() {
           " environ " +
           Math.abs(netImpact).toFixed(2) +
           " € (" +
-          ((netImpact / totalValue) * 100).toFixed(2) +
+          ((netImpact / baseTotal) * 100).toFixed(2) +
           "%).",
       })
     }
 
     // Macro-integrated insights
-    const vix = Number.parseFloat(EXTENDED_MACRO_KPIS.find((k) => k.name === "VIX")?.value || "15")
+    const vix = macro.find((k) => k.name === "VIX")?.value ?? 15
     if (vix > 20 && volatility > 15) {
       insights.push({
         type: "warning" as const,
@@ -706,10 +502,10 @@ export default function DashboardPage() {
   }
 
   const generateAIInsights = () => {
-    const cryptoAllocation = ((allocationByType.find((a) => a.name === "Crypto")?.value || 0) / totalValue) * 100
-    const stockAllocation = ((allocationByType.find((a) => a.name === "Actions")?.value || 0) / totalValue) * 100
+    const cryptoAllocation = ((allocationByType.find((a) => a.name === "Crypto")?.value || 0) / baseTotal) * 100
+    const stockAllocation = ((allocationByType.find((a) => a.name === "Actions")?.value || 0) / baseTotal) * 100
     const stablecoinAllocation =
-      ((allocationByType.find((a) => a.name === "Stablecoins")?.value || 0) / totalValue) * 100
+      ((allocationByType.find((a) => a.name === "Stablecoins")?.value || 0) / baseTotal) * 100
 
     const insights = []
 
@@ -781,10 +577,9 @@ export default function DashboardPage() {
   }
 
   const handleLogout = () => {
-    // Placeholder for actual logout logic
-    console.log("Logging out...")
+    logout()
     setShowLogoutDialog(false)
-    // router.push('/login'); // Example navigation
+    router.push("/login")
   }
 
   const handleDeleteAccount = () => {
@@ -971,10 +766,11 @@ export default function DashboardPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 dark:from-blue-400 dark:to-blue-600 bg-clip-text text-transparent">
-                      {totalValue.toFixed(2)} €
+                      {latestValue.toFixed(2)} €
                     </div>
                     <p className="text-xs text-green-600 dark:text-green-400 mt-1 font-medium">
-                      +{(((totalValue - 10000) / 10000) * 100).toFixed(1)}% depuis le début
+                      {performancePct >= 0 ? "+" : ""}
+                      {performancePct.toFixed(1)}% depuis le début
                     </p>
                   </CardContent>
                 </Card>
@@ -993,10 +789,10 @@ export default function DashboardPage() {
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Stablecoins</CardTitle>
                   </CardHeader>
-                  <CardContent>
+                    <CardContent>
                     <div className="text-3xl font-bold text-foreground">
                       {(
-                        ((allocationByType.find((a) => a.name === "Stablecoins")?.value || 0) / totalValue) *
+                        ((allocationByType.find((a) => a.name === "Stablecoins")?.value || 0) / baseTotal) *
                         100
                       ).toFixed(1)}
                       %
@@ -1051,34 +847,27 @@ export default function DashboardPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      <div className="flex items-start gap-3 p-3 border border-border rounded-lg hover:border-green-500/50 transition-all duration-300">
-                        <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400 mt-0.5 flex-shrink-0" />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">Performance positive</p>
-                          <p className="text-xs text-muted-foreground">
-                            Votre portefeuille a augmenté de {(((totalValue - 10000) / 10000) * 100).toFixed(1)}% ce
-                            mois-ci
-                          </p>
+                      {alerts.map((alert, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-3 p-3 border border-border rounded-lg hover:border-blue-500/50 transition-all duration-300"
+                        >
+                          {alert.type === "warning" ? (
+                            <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                          ) : alert.type === "success" ? (
+                            <Sparkles className="h-5 w-5 text-green-600 dark:text-green-400 mt-0.5 flex-shrink-0" />
+                          ) : (
+                            <Activity className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                          )}
+                          <div>
+                            <p className="text-sm font-medium text-foreground">{alert.title}</p>
+                            <p className="text-xs text-muted-foreground">{alert.message}</p>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex items-start gap-3 p-3 border border-border rounded-lg hover:border-blue-500/50 transition-all duration-300">
-                        <Sparkles className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">Nouveau insight disponible</p>
-                          <p className="text-xs text-muted-foreground">
-                            Consultez l'onglet Insights IA pour des recommandations personnalisées
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-3 p-3 border border-border rounded-lg hover:border-amber-500/50 transition-all duration-300">
-                        <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">Volatilité élevée</p>
-                          <p className="text-xs text-muted-foreground">
-                            Le VIX est en hausse, surveillez vos positions risquées
-                          </p>
-                        </div>
-                      </div>
+                      ))}
+                      {alerts.length === 0 && (
+                        <p className="text-sm text-muted-foreground">Aucune alerte pour le moment.</p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -1094,7 +883,10 @@ export default function DashboardPage() {
                   <h2 className="text-3xl font-bold text-foreground">Mon portefeuille</h2>
                   <p className="text-muted-foreground">Gérez vos positions et analysez vos performances</p>
                 </div>
-                <Button className="bg-gradient-primary hover:opacity-90 transition-smooth shadow-md">
+                <Button
+                  className="bg-gradient-primary hover:opacity-90 transition-smooth shadow-md"
+                  onClick={() => setIsAddDialogOpen(true)}
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Ajouter un actif
                 </Button>
@@ -1117,15 +909,16 @@ export default function DashboardPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 dark:from-blue-400 dark:to-blue-600 bg-clip-text text-transparent">
-                      {totalValue.toFixed(2)} €
+                      {latestValue.toFixed(2)} €
                     </div>
                     <p className="text-sm text-muted-foreground mt-2">
                       P&L:{" "}
-                      <span className="text-green-600 dark:text-green-400 font-medium">
-                        +{(totalValue - 10000).toFixed(2)} €
+                      <span className={pnlValue >= 0 ? "text-green-600 dark:text-green-400 font-medium" : "text-destructive font-medium"}>
+                        {pnlValue >= 0 ? "+" : ""}
+                        {pnlValue.toFixed(2)} €
                       </span>{" "}
-                      (+
-                      {(((totalValue - 10000) / 10000) * 100).toFixed(1)}%)
+                      ({pnlValue >= 0 ? "+" : ""}
+                      {pnlPct.toFixed(1)}%)
                     </p>
                   </CardContent>
                 </Card>
@@ -1328,13 +1121,13 @@ export default function DashboardPage() {
               </div>
 
               <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-foreground">Analyse du drawdown par période</CardTitle>
-                  <CardDescription>Baisse maximale pic-creux sur différentes périodes</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {DRAWDOWN_PERIODS.map((period) => (
+                  <CardHeader>
+                    <CardTitle className="text-foreground">Analyse du drawdown par période</CardTitle>
+                    <CardDescription>Baisse maximale pic-creux sur différentes périodes</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid gap-4 md:grid-cols-3">
+                    {dynamicDrawdowns.map((period) => (
                       <div key={period.period} className="p-4 bg-muted/50 rounded-lg border border-border">
                         <p className="text-sm text-muted-foreground mb-1">{period.period}</p>
                         <p className={`text-2xl font-bold ${period.color}`}>-{period.value}%</p>
@@ -1368,71 +1161,7 @@ export default function DashboardPage() {
                 </Card>
               </div>
 
-              <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-foreground">Volatilité annualisée par actif</CardTitle>
-                  <CardDescription>Risque individuel de chaque position</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {positions.map((position) => (
-                      <div key={position.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                        <div className="flex items-center gap-3">
-                          <span className="font-semibold text-foreground">{position.name}</span>
-                          <span className="text-xs text-muted-foreground capitalize">{position.type}</span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-lg font-bold text-foreground">
-                            {calculateAssetVolatility(position.name, "daily").toFixed(1)}%
-                          </span>
-                          <p className="text-xs text-muted-foreground">
-                            {calculateAssetVolatility(position.name, "daily") > 60
-                              ? "Très élevée"
-                              : calculateAssetVolatility(position.name, "daily") > 30
-                                ? "Élevée"
-                                : calculateAssetVolatility(position.name, "daily") > 15
-                                  ? "Modérée"
-                                  : "Faible"}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-foreground">Beta par actif vs benchmarks</CardTitle>
-                  <CardDescription>Sensibilité de chaque actif aux indices de référence</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {positions.map((position) => (
-                      <div key={position.id} className="space-y-2">
-                        <h4 className="font-semibold text-foreground">{position.name}</h4>
-                        <div className="grid gap-2 md:grid-cols-2">
-                          <div className="flex items-center justify-between p-2 bg-muted/30 rounded">
-                            <span className="text-sm text-muted-foreground">vs S&P 500</span>
-                            <span className="text-sm font-semibold text-foreground">
-                              β = {calculateAssetBeta(position.name, "S&P500").toFixed(2)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between p-2 bg-muted/30 rounded">
-                            <span className="text-sm text-muted-foreground">vs BTC Dominance</span>
-                            <span className="text-sm font-semibold text-foreground">
-                              β = {calculateAssetBeta(position.name, "BTC Dominance").toFixed(2)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-4">
-                    β {">"} 1: Plus volatil que le benchmark | β = 1: Même volatilité | β {"<"} 1: Moins volatil
-                  </p>
-                </CardContent>
-              </Card>
+              {/* Sections per-asset metrics removed until API provides granular data */}
 
               <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
                 <CardHeader>
@@ -1518,8 +1247,8 @@ export default function DashboardPage() {
                   <CardDescription>Volatilité et drawdown sur les 10 derniers jours</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <LineChart data={RISK_EVOLUTION_DATA}>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <LineChart data={risk?.daily || []}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" />
                       <YAxis stroke="hsl(var(--muted-foreground))" />
@@ -1550,8 +1279,8 @@ export default function DashboardPage() {
                   <CardDescription>Value at Risk (95%) sur les 10 derniers jours</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <ResponsiveContainer width="100%" height={250}>
-                    <BarChart data={RISK_EVOLUTION_DATA}>
+                    <ResponsiveContainer width="100%" height={250}>
+                      <BarChart data={risk?.daily || []}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" />
                       <YAxis stroke="hsl(var(--muted-foreground))" />
@@ -1985,7 +1714,7 @@ export default function DashboardPage() {
                     <CardTitle className="text-sm font-medium text-muted-foreground">Total des transactions</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-3xl font-bold text-foreground">{SAMPLE_TRANSACTIONS.length}</div>
+                    <div className="text-3xl font-bold text-foreground">{transactions.length}</div>
                     <p className="text-xs text-muted-foreground mt-1">Ce mois-ci</p>
                   </CardContent>
                 </Card>
@@ -1996,7 +1725,7 @@ export default function DashboardPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-3xl font-bold text-foreground">
-                      {SAMPLE_TRANSACTIONS.reduce((sum, t) => sum + t.fees, 0).toFixed(2)} €
+                      {transactions.reduce((sum, t) => sum + t.fees, 0).toFixed(2)} €
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Tous les frais</p>
                   </CardContent>
@@ -2014,13 +1743,13 @@ export default function DashboardPage() {
               </div>
 
               <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-foreground">Historique des transactions</CardTitle>
-                  <CardDescription>Toutes vos transactions récentes avec détails</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {SAMPLE_TRANSACTIONS.map((transaction) => (
+                  <CardHeader>
+                    <CardTitle className="text-foreground">Historique des transactions</CardTitle>
+                    <CardDescription>Toutes vos transactions récentes avec détails</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                    {transactions.map((transaction) => (
                       <div
                         key={transaction.id}
                         className="flex items-center justify-between p-4 border border-border/50 rounded-lg hover:bg-blue-50/50 dark:hover:bg-blue-950/10 hover:border-blue-300 dark:hover:border-blue-800 transition-smooth"
@@ -2041,7 +1770,7 @@ export default function DashboardPage() {
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <h3 className="font-semibold text-foreground">{transaction.asset}</h3>
+                              <h3 className="font-semibold text-foreground">{transaction.symbol}</h3>
                               <span
                                 className={`text-xs px-2 py-0.5 rounded-full ${
                                   transaction.type === "Achat"
@@ -2078,7 +1807,8 @@ export default function DashboardPage() {
                       <div className="flex justify-between mb-2">
                         <span className="text-sm font-medium text-foreground">Frais d'achat</span>
                         <span className="text-sm text-muted-foreground">
-                          {SAMPLE_TRANSACTIONS.filter((t) => t.type === "Achat")
+                          {transactions
+                            .filter((t) => t.type === "Achat")
                             .reduce((sum, t) => sum + t.fees, 0)
                             .toFixed(2)}{" "}
                           €
@@ -2088,7 +1818,15 @@ export default function DashboardPage() {
                         <div
                           className="bg-green-500 h-2.5 rounded-full transition-all"
                           style={{
-                            width: `${(SAMPLE_TRANSACTIONS.filter((t) => t.type === "Achat").reduce((sum, t) => sum + t.fees, 0) / SAMPLE_TRANSACTIONS.reduce((sum, t) => sum + t.fees, 0)) * 100}%`,
+                            width: `${
+                              transactions.reduce((sum, t) => sum + t.fees, 0) === 0
+                                ? 0
+                                : (transactions
+                                    .filter((t) => t.type === "Achat")
+                                    .reduce((sum, t) => sum + t.fees, 0) /
+                                    transactions.reduce((sum, t) => sum + t.fees, 0)) *
+                                  100
+                            }%`,
                           }}
                         />
                       </div>
@@ -2098,7 +1836,8 @@ export default function DashboardPage() {
                       <div className="flex justify-between mb-2">
                         <span className="text-sm font-medium text-foreground">Frais de vente</span>
                         <span className="text-sm text-muted-foreground">
-                          {SAMPLE_TRANSACTIONS.filter((t) => t.type === "Vente")
+                          {transactions
+                            .filter((t) => t.type === "Vente")
                             .reduce((sum, t) => sum + t.fees, 0)
                             .toFixed(2)}{" "}
                           €
@@ -2108,7 +1847,15 @@ export default function DashboardPage() {
                         <div
                           className="bg-red-500 h-2.5 rounded-full transition-all"
                           style={{
-                            width: `${(SAMPLE_TRANSACTIONS.filter((t) => t.type === "Vente").reduce((sum, t) => sum + t.fees, 0) / SAMPLE_TRANSACTIONS.reduce((sum, t) => sum + t.fees, 0)) * 100}%`,
+                            width: `${
+                              transactions.reduce((sum, t) => sum + t.fees, 0) === 0
+                                ? 0
+                                : (transactions
+                                    .filter((t) => t.type === "Vente")
+                                    .reduce((sum, t) => sum + t.fees, 0) /
+                                    transactions.reduce((sum, t) => sum + t.fees, 0)) *
+                                  100
+                            }%`,
                           }}
                         />
                       </div>
@@ -2248,47 +1995,30 @@ export default function DashboardPage() {
                     <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     Informations du profil
                   </CardTitle>
-                  <CardDescription>Vos informations personnelles et professionnelles</CardDescription>
+                  <CardDescription>Données issues de votre compte</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
                     <div className="grid gap-4 md:grid-cols-2">
                       <div>
-                        <Label htmlFor="name">Nom complet</Label>
-                        <Input id="name" defaultValue="Jean Dupont" />
+                        <Label htmlFor="account-email">Email</Label>
+                        <Input id="account-email" type="email" value={user?.email ?? ""} readOnly />
                       </div>
                       <div>
-                        <Label htmlFor="email">Email</Label>
-                        <Input id="email" type="email" defaultValue="jean.dupont@example.com" />
+                        <Label htmlFor="account-created">Compte créé</Label>
+                        <Input id="account-created" value={accountCreatedAt || "N/A"} readOnly />
                       </div>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
                       <div>
-                        <Label htmlFor="age">Âge</Label>
-                        <Input id="age" type="number" placeholder="35" />
+                        <Label htmlFor="account-status">Statut</Label>
+                        <Input id="account-status" value={user?.is_active ? "Actif" : "Inactif"} readOnly />
                       </div>
                       <div>
-                        <Label htmlFor="profession">Profession</Label>
-                        <Input id="profession" placeholder="ex: Ingénieur, Entrepreneur" />
+                        <Label htmlFor="account-id">ID utilisateur</Label>
+                        <Input id="account-id" value={user?.id ? String(user.id) : "N/A"} readOnly />
                       </div>
                     </div>
-                    <div>
-                      <Label htmlFor="income">Revenu annuel (€)</Label>
-                      <Select>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Sélectionner" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="0-30k">0 - 30,000 €</SelectItem>
-                          <SelectItem value="30-60k">30,000 - 60,000 €</SelectItem>
-                          <SelectItem value="60-100k">60,000 - 100,000 €</SelectItem>
-                          <SelectItem value="100k+">100,000 € +</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <Button className="bg-gradient-primary hover:opacity-90 text-primary-foreground">
-                      Enregistrer les modifications
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -2555,6 +2285,82 @@ export default function DashboardPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ajouter un actif</DialogTitle>
+            <DialogDescription>Ajoutez une nouvelle position à votre portefeuille.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddPosition} className="space-y-3">
+            <div className="grid gap-2">
+              <Label htmlFor="add-name">Symbole</Label>
+              <Input id="add-name" name="name" placeholder="BTC, AAPL..." required />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="add-quantity">Quantité</Label>
+              <Input id="add-quantity" name="quantity" type="number" step="0.0001" min="0" required />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="add-price">Prix moyen d&apos;achat</Label>
+              <Input id="add-price" name="price" type="number" step="0.01" min="0" required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
+                Annuler
+              </Button>
+              <Button type="submit">Ajouter</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier la position</DialogTitle>
+            <DialogDescription>Met à jour la position sélectionnée.</DialogDescription>
+          </DialogHeader>
+          {editingPosition && (
+            <form onSubmit={handleEditPosition(editingPosition.id)} className="space-y-3">
+              <div className="grid gap-2">
+                <Label htmlFor="edit-name">Symbole</Label>
+                <Input id="edit-name" name="name" defaultValue={editingPosition.name} required />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="edit-quantity">Quantité</Label>
+                <Input
+                  id="edit-quantity"
+                  name="quantity"
+                  type="number"
+                  step="0.0001"
+                  min="0"
+                  defaultValue={editingPosition.quantity}
+                  required
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="edit-price">Prix moyen d&apos;achat</Label>
+                <Input
+                  id="edit-price"
+                  name="price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  defaultValue={editingPosition.price}
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+                  Annuler
+                </Button>
+                <Button type="submit">Mettre à jour</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

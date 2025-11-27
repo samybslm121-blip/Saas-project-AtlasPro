@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,15 +12,40 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import Image from "next/image"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { useAuth } from "@/hooks/use-auth"
 
 export default function LoginPage() {
   const router = useRouter()
   const [formData, setFormData] = useState({ email: "", password: "" })
+  const [error, setError] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { login, user, isLoadingUser, isReady } = useAuth()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (isReady && !isLoadingUser && user) {
+      router.replace("/dashboard")
+    }
+  }, [user, isLoadingUser, isReady, router])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (formData.email && formData.password) {
-      router.push("/dashboard")
+    setError("")
+    if (!formData.email.includes("@")) {
+      setError("Veuillez saisir un email valide")
+      return
+    }
+    if (formData.password.length < 8) {
+      setError("Le mot de passe doit contenir au moins 8 caractères")
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      await login(formData.email, formData.password)
+      router.replace("/dashboard")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Impossible de se connecter")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -82,11 +107,17 @@ export default function LoginPage() {
                   className="h-11 sm:h-10 text-base transition-smooth focus:ring-2 focus:ring-primary"
                 />
               </div>
+              {error && (
+                <div className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg p-3">
+                  {error}
+                </div>
+              )}
               <Button
                 type="submit"
                 className="w-full h-11 sm:h-10 text-base bg-gradient-primary hover:shadow-glow text-primary-foreground transition-smooth hover:scale-105"
+                disabled={isSubmitting}
               >
-                Se connecter
+                {isSubmitting ? "Connexion..." : "Se connecter"}
               </Button>
             </form>
 

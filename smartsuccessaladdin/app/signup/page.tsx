@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,13 +12,22 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import Image from "next/image"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { useAuth } from "@/hooks/use-auth"
 
 export default function SignupPage() {
   const router = useRouter()
+  const { signup, user, isLoadingUser, isReady } = useAuth()
   const [formData, setFormData] = useState({ email: "", password: "", confirmPassword: "" })
   const [error, setError] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (isReady && !isLoadingUser && user) {
+      router.replace("/dashboard")
+    }
+  }, [user, isLoadingUser, isReady, router])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
 
@@ -27,8 +36,24 @@ export default function SignupPage() {
       return
     }
 
-    if (formData.email && formData.password) {
-      router.push("/dashboard")
+    if (formData.password.length < 8) {
+      setError("Le mot de passe doit contenir au moins 8 caractères")
+      return
+    }
+
+    if (!formData.email.includes("@")) {
+      setError("Veuillez entrer un email valide")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await signup(formData.email, formData.password)
+      router.replace("/dashboard")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Impossible de créer le compte")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -116,8 +141,9 @@ export default function SignupPage() {
               <Button
                 type="submit"
                 className="w-full h-11 sm:h-10 text-base bg-gradient-primary hover:shadow-glow text-primary-foreground transition-smooth hover:scale-105"
+                disabled={isSubmitting}
               >
-                Créer un compte
+                {isSubmitting ? "Création..." : "Créer un compte"}
               </Button>
             </form>
 
