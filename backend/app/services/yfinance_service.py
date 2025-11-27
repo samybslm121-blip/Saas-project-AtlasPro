@@ -24,3 +24,22 @@ async def fetch_prices(symbols: List[str]) -> Optional[pd.DataFrame]:
     if not non_empty:
         return None
     return pd.concat(non_empty, axis=1).dropna(how="all")
+
+
+async def fetch_history(symbols: List[str], period: str = "3mo", interval: str = "1d") -> Optional[pd.DataFrame]:
+    loop = asyncio.get_running_loop()
+
+    def blocking():
+        data = yf.download(symbols, period=period, interval=interval, progress=False, group_by="ticker")
+        if data is None or data.empty:
+            return pd.DataFrame()
+        if isinstance(data.columns, pd.MultiIndex):
+            closes = data.xs("Adj Close", axis=1, level=1)
+        else:
+            closes = data["Adj Close"].to_frame()
+        return closes
+
+    df = await loop.run_in_executor(None, blocking)
+    if df is None or df.empty:
+        return None
+    return df.dropna(how="all")

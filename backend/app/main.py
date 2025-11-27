@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.database import Base, engine
 from app import models  # noqa: F401 - ensure models are imported before create_all
-from app.api.routers import auth_router, portfolio_router, ai_router
+from app.api.routers import auth_router, portfolio_router, ai_router, analytics_router
 
 
 settings = get_settings()
@@ -61,4 +61,4 @@ async def healthcheck():
 app.include_router(auth_router)
 app.include_router(portfolio_router)
 app.include_router(ai_router)
-
+app.include_router(analytics_router)

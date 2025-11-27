@@ -1,0 +1,23 @@
+# Node / Next
+node_modules/
+.next/
+**/node_modules/
+**/.next/
+*.log
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+
+# Data / env
+backend/data.db
+.env
+*.env
+
+# Misc
+.DS_Store
+*.sqlite3
+*.db
+frontend_dev.log
+backend_uvicorn.log
